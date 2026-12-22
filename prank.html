@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>你有一份惊喜待领取</title>
+    <style>
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+        background: #fff3e0;
+        background-image: radial-gradient(#ffd9a0 2.2px, transparent 2.3px);
+        background-size: 26px 26px;
+        color: #3d2c1e;
+        overflow: hidden;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      button { font-family: inherit; cursor: pointer; }
+
+      /* ---------- Stage 1: landing ---------- */
+      #landing {
+        position: fixed; inset: 0;
+        display: flex; flex-direction: column; align-items: center;
+        padding: 12vh 24px 24px;
+        text-align: center;
+      }
+      .gift {
+        font-size: 92px; line-height: 1;
+        animation: bob 1.6s ease-in-out infinite;
+        filter: drop-shadow(0 10px 14px rgba(180, 90, 0, .25));
+      }
+      @keyframes bob {
+        0%, 100% { transform: translateY(0) rotate(-3deg); }
+        50% { transform: translateY(-12px) rotate(3deg); }
+      }
+      #landing h1 { font-size: clamp(26px, 7vw, 40px); margin: 22px 0 8px; letter-spacing: .02em; }
+      #landing p { margin: 0; font-size: 16px; color: #8a6a4d; }
+      #claimBtn {
+        position: fixed;
+        left: 50%; top: 58%;
+        transform: translate(-50%, -50%);
+        min-width: 200px; min-height: 56px;
+        padding: 14px 36px;
+        font-size: 20px; font-weight: 700; color: #fff;
+        background: linear-gradient(180deg, #ff7a45, #f4511e);
+        border: none; border-radius: 999px;
+        box-shadow: 0 8px 0 #bf360c, 0 16px 28px rgba(244, 81, 30, .35);
+        transition: left .18s ease, top .18s ease;
+        z-index: 5;
+        touch-action: manipulation;
+      }
+      #claimBtn:active { box-shadow: 0 3px 0 #bf360c; }
+      #taunt {
+        position: fixed; left: 0; right: 0; top: 70%;
+        text-align: center; font-size: 15px; color: #b06a35;
+        min-height: 22px; pointer-events: none;
+      }
+
+      /* ---------- HUD ---------- */
+      #hud {
+        position: fixed; top: 0; left: 0; right: 0; z-index: 9000;
+        display: none; align-items: center; justify-content: space-between;
+        padding: 10px 14px;
+        font-size: 14px; font-weight: 600;
+      }
+      #hud .stats {
+        background: rgba(61, 44, 30, .88); color: #ffe9d2;
+        padding: 8px 14px; border-radius: 999px;
+      }
+      #hud .stats b { color: #ffb74d; font-variant-numeric: tabular-nums; }
+      #muteBtn {
+        width: 40px; height: 40px; border-radius: 50%;
+        border: none; background: rgba(61, 44, 30, .88);
+        font-size: 18px; line-height: 1;
+      }
+      #surrenderBtn {
+        position: fixed; z-index: 9000;
+        left: 50%; transform: translateX(-50%);
+        bottom: calc(16px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        display: none;
+        min-height: 40px; padding: 8px 22px;
+        font-size: 14px; color: #8a6a4d;
+        background: rgba(255, 255, 255, .85);
+        border: 1.5px dashed #c9a37e; border-radius: 999px;
+      }
+
+      /* ---------- Popups ---------- */
+      .popup {
+        position: fixed; z-index: 100;
+        width: min(300px, 80vw);
+        background: #fff;
+        border-radius: 14px;
+        box-shadow: 0 18px 44px rgba(93, 52, 10, .35), 0 2px 8px rgba(93, 52, 10, .2);
+        overflow: hidden;
+        animation: popin .22s cubic-bezier(.2, 1.6, .4, 1);
+      }
+      @keyframes popin {
+        from { transform: scale(.4) rotate(var(--rot, 0deg)); opacity: 0; }
+        to { transform: scale(1) rotate(var(--rot, 0deg)); opacity: 1; }
+      }
+      .popup.bye {
+        transition: transform .45s ease-in, opacity .45s ease-in;
+        transform: translateY(-46vh) rotate(24deg) scale(.7) !important;
+        opacity: 0;
+      }
+      .popup .bar {
+        display: flex; align-items: center; gap: 6px;
+        padding: 8px 10px 8px 14px;
+        background: #ffe0b2; color: #6d4c1f;
+        font-size: 13px; font-weight: 700;
+      }
+      .popup.warn .bar { background: #ffcdd2; color: #7f1d1d; }
+      .popup.info .bar { background: #bbdefb; color: #14406b; }
+      .popup .bar .title { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .popup .x {
+        width: 36px; height: 36px; margin: -6px -4px -6px 0;
+        border: none; border-radius: 10px;
+        background: rgba(255, 255, 255, .55);
+        font-size: 16px; font-weight: 700; color: inherit;
+        line-height: 1;
+      }
+      .popup .x:active { background: rgba(255, 255, 255, .95); }
+      .popup .body { padding: 16px 16px 6px; font-size: 16px; line-height: 1.55; }
+      .popup .body .big { font-size: 30px; display: block; margin-bottom: 6px; }
+      .popup .foot { padding: 10px 14px 14px; display: flex; gap: 10px; }
+      .popup .ok {
+        flex: 1; min-height: 42px;
+        font-size: 15px; font-weight: 700; color: #fff;
+        background: #f4511e; border: none; border-radius: 10px;
+      }
+      .popup.warn .ok { background: #c62828; }
+      .popup.info .ok { background: #1565c0; }
+      .popup .cancel {
+        flex: 1; min-height: 42px;
+        font-size: 15px; color: #6d4c1f;
+        background: #f5ede3; border: none; border-radius: 10px;
+      }
+      .track {
+        height: 12px; border-radius: 999px; background: #f0e2d0;
+        overflow: hidden; margin-top: 10px;
+      }
+      .track i {
+        display: block; height: 100%; width: 72%;
+        border-radius: 999px; background: repeating-linear-gradient(45deg, #fb8c00 0 12px, #ffa726 12px 24px);
+        transition: width .5s ease;
+      }
+
+      /* ---------- Finale ---------- */
+      #finale {
+        position: fixed; inset: 0; z-index: 9500;
+        display: none; flex-direction: column; align-items: center; justify-content: center;
+        padding: 24px; text-align: center;
+      }
+      #finale .card {
+        background: #fff; border-radius: 24px;
+        padding: 34px 28px 28px; max-width: 420px; width: 100%;
+        box-shadow: 0 24px 60px rgba(93, 52, 10, .3);
+        animation: popin .35s cubic-bezier(.2, 1.6, .4, 1);
+      }
+      #finale .face { font-size: 72px; line-height: 1; }
+      #finale h2 { margin: 14px 0 8px; font-size: 30px; }
+      #finale p { margin: 0 0 6px; font-size: 16px; line-height: 1.65; color: #6d543c; }
+      #finale p b { color: #f4511e; }
+      #againBtn {
+        margin-top: 18px; min-height: 52px; padding: 12px 34px;
+        font-size: 17px; font-weight: 700; color: #fff;
+        background: linear-gradient(180deg, #ff7a45, #f4511e);
+        border: none; border-radius: 999px;
+        box-shadow: 0 6px 0 #bf360c;
+      }
+      #confetti { position: fixed; inset: 0; z-index: 9400; pointer-events: none; display: none; }
+
+      @media (prefers-reduced-motion: reduce) {
+        .gift, .popup, #finale .card { animation: none; }
+        #claimBtn { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <section id="landing">
+      <div class="gift" aria-hidden="true">🎁</div>
+      <h1>你有一份惊喜待领取</h1>
+      <p>好友为你准备了一份神秘大礼<br />点击下方按钮立即领取</p>
+    </section>
+    <button id="claimBtn" type="button">立即领取</button>
+    <div id="taunt" aria-live="polite"></div>
+
+    <div id="hud">
+      <div class="stats">已关闭 <b id="closedCount">0</b> 个 · 现存 <b id="aliveCount">0</b> 个</div>
+      <button id="muteBtn" type="button" aria-label="开关声音">🔊</button>
+    </div>
+    <button id="surrenderBtn" type="button">我认输，放我走 🏳️</button>
+
+    <canvas id="confetti"></canvas>
+
+    <section id="finale">
+      <div class="card">
+        <div class="face" aria-hidden="true">🤣</div>
+        <h2>被整蛊成功！</h2>
+        <p id="finaleText"></p>
+        <p>把这个链接发给朋友，整蛊接力起来。</p>
+        <button id="againBtn" type="button">再来一次</button>
+      </div>
+    </section>
+
+    <script>
+      (function () {
+        var claimBtn = document.getElementById('claimBtn');
+        var taunt = document.getElementById('taunt');
+        var landing = document.getElementById('landing');
+        var hud = document.getElementById('hud');
+        var surrenderBtn = document.getElementById('surrenderBtn');
+        var closedEl = document.getElementById('closedCount');
+        var aliveEl = document.getElementById('aliveCount');
+        var finale = document.getElementById('finale');
+        var finaleText = document.getElementById('finaleText');
+
+        var dodges = 0;
+        var DODGE_LIMIT = 4;
+        var taunts = ['嘿嘿，抓不到我 😜', '差一点点！', '手速不错嘛，再来？', '好吧好吧，这次让你点'];
+        var btnTexts = ['立即领取', '点我呀', '在这儿呢', '来抓我', '好吧，领取吧'];
+
+        var closed = 0, spawned = 0, clicks = 0, zTop = 100, stormOn = false, finished = false;
+        var MAX_ALIVE = 16;
+        var FINISH_CLICKS = 12;
+
+        /* ---- sound ---- */
+        var audioCtx = null, muted = false;
+        function blip(pitch) {
+          if (muted) return;
+          try {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+            o.type = 'sine';
+            o.frequency.setValueAtTime(pitch, audioCtx.currentTime);
+            o.frequency.exponentialRampToValueAtTime(pitch * 1.8, audioCtx.currentTime + 0.09);
+            g.gain.setValueAtTime(0.12, audioCtx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
+            o.connect(g); g.connect(audioCtx.destination);
+            o.start(); o.stop(audioCtx.currentTime + 0.13);
+          } catch (e) { /* 没声音也不影响整蛊 */ }
+        }
+        document.getElementById('muteBtn').addEventListener('click', function () {
+          muted = !muted;
+          this.textContent = muted ? '🔇' : '🔊';
+        });
+
+        function buzz(ms) { if (navigator.vibrate) navigator.vibrate(ms); }
+
+        /* ---- stage 1: the runaway button ---- */
+        function dodge() {
+          dodges++;
+          var w = claimBtn.offsetWidth, h = claimBtn.offsetHeight;
+          var x = 16 + Math.random() * Math.max(10, window.innerWidth - w - 32);
+          var y = 90 + Math.random() * Math.max(10, window.innerHeight - h - 180);
+          claimBtn.style.left = (x + w / 2) + 'px';
+          claimBtn.style.top = (y + h / 2) + 'px';
+          claimBtn.textContent = btnTexts[Math.min(dodges, btnTexts.length - 1)];
+          taunt.textContent = taunts[Math.min(dodges - 1, taunts.length - 1)];
+          blip(500 + dodges * 120);
+          buzz(25);
+        }
+        claimBtn.addEventListener('pointerenter', function (e) {
+          if (e.pointerType === 'mouse' && dodges < DODGE_LIMIT) dodge();
+        });
+        claimBtn.addEventListener('pointerdown', function (e) {
+          if (dodges < DODGE_LIMIT) { e.preventDefault(); dodge(); }
+        });
+        claimBtn.addEventListener('click', function () {
+          if (dodges >= DODGE_LIMIT && !stormOn) startStorm();
+        });
+
+        /* ---- stage 2: popup storm ---- */
+        var MESSAGES = [
+          { t: '系统提示', b: '恭喜你！<br />什么都没中。', icon: '🎉' },
+          { t: '重要通知', b: '你已被整蛊系统锁定 🔒', cls: 'warn' },
+          { t: '提示', b: '关掉我试试？' },
+          { t: '警告', b: '关一个，生两个。<br />这是规矩。', cls: 'warn', icon: '⚠️' },
+          { t: '系统消息', b: '别挣扎了，越关越多。', cls: 'info' },
+          { t: '提示', b: '你的手速不错嘛 👀' },
+          { t: '弹窗繁殖中', b: '检测到弹窗正在自我复制…', cls: 'warn', bar: true },
+          { t: '系统提示', b: '惊喜加载中，请勿关闭窗口', bar: true },
+          { t: '重要通知', b: '这不是演习。<br />这是整蛊。', cls: 'warn' },
+          { t: '提示', b: '关不掉的，放弃吧 🏳️' },
+          { t: '系统消息', b: '你点的每一个关闭，<br />都是弹窗的养分 🌱', cls: 'info' },
+          { t: '警告', b: '弹窗数量已超出预期！', cls: 'warn', icon: '🚨' },
+          { t: '提示', b: '还在关？毅力可嘉 👏' },
+          { t: '系统提示', b: '惊喜即将送达…<br />（并没有）', bar: true }
+        ];
+        var msgIdx = 0;
+
+        function updateHud() {
+          closedEl.textContent = closed;
+          aliveEl.textContent = document.querySelectorAll('.popup').length;
+        }
+
+        function spawnPopup() {
+          if (finished) return;
+          var alive = document.querySelectorAll('.popup');
+          if (alive.length >= MAX_ALIVE) alive[0].remove();
+
+          var m = MESSAGES[msgIdx % MESSAGES.length];
+          msgIdx++; spawned++;
+
+          var el = document.createElement('div');
+          el.className = 'popup' + (m.cls ? ' ' + m.cls : '');
+          el.style.zIndex = ++zTop;
+          el.style.setProperty('--rot', (Math.random() * 6 - 3).toFixed(1) + 'deg');
+          el.style.transform = 'rotate(var(--rot))';
+          el.innerHTML =
+            '<div class="bar"><span class="title">' + m.t + '</span>' +
+            '<button class="x" type="button" aria-label="关闭">✕</button></div>' +
+            '<div class="body">' + (m.icon ? '<span class="big">' + m.icon + '</span>' : '') + m.b +
+            (m.bar ? '<div class="track"><i></i></div>' : '') + '</div>' +
+            '<div class="foot"><button class="cancel" type="button">取消</button>' +
+            '<button class="ok" type="button">确定</button></div>';
+
+          document.body.appendChild(el);
+
+          var w = el.offsetWidth, h = el.offsetHeight;
+          var maxX = Math.max(8, window.innerWidth - w - 8);
+          var maxY = Math.max(70, window.innerHeight - h - 84);
+          el.style.left = (8 + Math.random() * (maxX - 8)) + 'px';
+          el.style.top = (64 + Math.random() * (maxY - 64)) + 'px';
+
+          if (m.bar) {
+            var fill = el.querySelector('.track i');
+            var pct = 72;
+            var timer = setInterval(function () {
+              pct = Math.max(4, pct - 9 - Math.random() * 10);
+              fill.style.width = pct + '%';
+              if (pct <= 5) { clearInterval(timer); }
+            }, 420);
+            el._timer = timer;
+          }
+
+          var btns = el.querySelectorAll('button');
+          for (var i = 0; i < btns.length; i++) {
+            btns[i].addEventListener('click', function () { closePopup(el); });
+          }
+
+          blip(620 + Math.min(spawned, 24) * 28);
+          buzz(18);
+          updateHud();
+        }
+
+        function closePopup(el) {
+          if (finished || !el.parentNode) return;
+          clicks++; closed++;
+          if (el._timer) clearInterval(el._timer);
+          el.remove();
+          updateHud();
+          if (clicks >= FINISH_CLICKS) { finish(false); return; }
+          /* 关一个，生两个 */
+          setTimeout(spawnPopup, 90);
+          setTimeout(spawnPopup, 240);
+        }
+
+        function startStorm() {
+          stormOn = true;
+          landing.style.display = 'none';
+          claimBtn.style.display = 'none';
+          taunt.style.display = 'none';
+          hud.style.display = 'flex';
+          surrenderBtn.style.display = 'block';
+          spawnPopup();
+          setTimeout(spawnPopup, 350);
+          setTimeout(spawnPopup, 700);
+        }
+
+        surrenderBtn.addEventListener('click', function () { finish(true); });
+
+        /* ---- stage 3: finale ---- */
+        function finish(surrendered) {
+          if (finished) return;
+          finished = true;
+          var popups = document.querySelectorAll('.popup');
+          popups.forEach(function (el, i) {
+            if (el._timer) clearInterval(el._timer);
+            setTimeout(function () { el.classList.add('bye'); }, i * 45);
+            setTimeout(function () { el.remove(); }, 700 + i * 45);
+          });
+          hud.style.display = 'none';
+          surrenderBtn.style.display = 'none';
+
+          finaleText.innerHTML = surrendered
+            ? '你点了 <b>' + clicks + ' 次</b>关闭，弹窗从 1 个涨到了 <b>' + spawned + ' 个</b>，最后举了白旗 🏳️'
+            : '你点了 <b>' + clicks + ' 次</b>关闭，弹窗不但没少，反而一共冒出了 <b>' + spawned + ' 个</b>！';
+          setTimeout(function () {
+            finale.style.display = 'flex';
+            confetti();
+            blip(880); setTimeout(function () { blip(1174); }, 130);
+            buzz([40, 60, 40]);
+          }, 650);
+        }
+
+        document.getElementById('againBtn').addEventListener('click', function () {
+          finished = false; stormOn = false;
+          closed = 0; spawned = 0; clicks = 0; dodges = 0; msgIdx = 0;
+          finale.style.display = 'none';
+          landing.style.display = 'flex';
+          claimBtn.style.display = 'block';
+          claimBtn.style.left = '50%'; claimBtn.style.top = '58%';
+          claimBtn.textContent = btnTexts[0];
+          taunt.style.display = 'block';
+          taunt.textContent = '';
+        });
+
+        /* ---- confetti ---- */
+        function confetti() {
+          var canvas = document.getElementById('confetti');
+          var ctx = canvas.getContext('2d');
+          canvas.width = window.innerWidth;
+          canvas.height = window.innerHeight;
+          canvas.style.display = 'block';
+          var colors = ['#f4511e', '#ffb300', '#43a047', '#1e88e5', '#e91e63', '#8e24aa'];
+          var pieces = [];
+          for (var i = 0; i < 130; i++) {
+            pieces.push({
+              x: Math.random() * canvas.width,
+              y: -20 - Math.random() * canvas.height * 0.5,
+              w: 6 + Math.random() * 7, h: 8 + Math.random() * 8,
+              vy: 2.2 + Math.random() * 3.2, vx: -1.4 + Math.random() * 2.8,
+              rot: Math.random() * Math.PI, vr: -0.12 + Math.random() * 0.24,
+              c: colors[i % colors.length]
+            });
+          }
+          var start = Date.now();
+          (function frame() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            pieces.forEach(function (p) {
+              p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+              ctx.save();
+              ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+              ctx.fillStyle = p.c;
+              ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+              ctx.restore();
+            });
+            if (Date.now() - start < 3400) requestAnimationFrame(frame);
+            else { canvas.style.display = 'none'; ctx.clearRect(0, 0, canvas.width, canvas.height); }
+          })();
+        }
+      })();
+    </script>
+  </body>
+</html>
